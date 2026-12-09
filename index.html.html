@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <!-- CRITICAL: Prevent pinch-to-zoom & double-tap zoom on iPhone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  
+  <!-- iPhone Home Screen Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Japan Yen" />
+  <meta name="theme-color" content="#09090b" />
+  
+  <title>Japan Trip Expense & Yen Tracker</title>
+  
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              400: '#fb7185',
+              500: '#f43f5e',
+              600: '#e11d48',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       CRITICAL MOBILE & IPHONE ANTI-ZOOM RULES
+       ========================================================================== */
+    html, body {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-y: none;
+    }
+
+    /* Enforce 16px minimum on all form controls so iOS Safari NEVER auto-zooms */
+    input, select, textarea {
+      font-size: 16px !important;
+      touch-action: manipulation;
+    }
+
+    button, a, label, [role="button"] {
+      touch-action: manipulation;
+    }
+
+    /* Clean tabular numerals for aligned currency columns */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide number input spinners for clean mobile keypad UX */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Safe-area padding for notched iPhones */
+    .safe-top {
+      padding-top: max(env(safe-area-inset-top), 12px);
+    }
+    .safe-bottom {
+      padding-bottom: max(env(safe-area-inset-bottom), 20px);
+    }
+
+    /* Subtle horizontal scrollbars hidden for pill bars */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+
+<body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 font-sans antialiased selection:bg-rose-500 selection:text-white min-h-screen">
+
+  <!-- Main App Container -->
+  <div id="app" class="max-w-lg mx-auto min-h-screen flex flex-col safe-top safe-bottom px-4">
+
+    <!-- ==================== TOP HEADER & EXCHANGE RATE PILL ==================== -->
+    <header class="pt-2 pb-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center text-white text-xl shadow-md shadow-rose-500/20">
+          🇯🇵
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-tight">Japan Yen Tracker</h1>
+          <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <span id="rateStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="rateStatusText">Cached rate</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Interactive Rate Pill -->
+        <button id="openRateModalBtn" type="button"
+          class="h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm flex items-center gap-1.5 active:scale-95 transition">
+          <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">$1 =</span>
+          <span id="headerRateDisplay" class="text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">¥161.09</span>
+          <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </button>
+
+        <!-- Theme Toggle Button -->
+        <button id="themeToggleBtn" type="button" aria-label="Toggle Theme"
+          class="w-11 h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm flex items-center justify-center text-zinc-600 dark:text-zinc-300 active:scale-95 transition">
+          <span id="themeIcon" class="text-lg">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== PRIMARY NAVIGATION TABS ==================== -->
+    <nav class="grid grid-cols-2 p-1 rounded-2xl bg-zinc-200/80 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 mb-4" role="tablist">
+      <button id="tabExpensesBtn" type="button" role="tab" aria-selected="true"
+        class="h-11 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm">
+        <span>🧾</span>
+        <span>Expense Log</span>
+      </button>
+      <button id="tabConvertBtn" type="button" role="tab" aria-selected="false"
+        class="h-11 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-zinc-600 dark:text-zinc-400">
+        <span>⇄</span>
+        <span>Convert & Table</span>
+      </button>
+    </nav>
+
+    <!-- ==================== VIEW 1: EXPENSE LOGGER & SPENDING LIST ==================== -->
+    <main id="expensesView" class="flex-1 flex flex-col gap-4">
+
+      <!-- Quick Expense Entry Card -->
+      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span id="formHeading" class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Log Purchase</span>
+          
+          <!-- Tax-Free -10% Toggle Pill -->
+          <button id="taxFreeToggleBtn" type="button"
+            class="h-8 px-3 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 active:scale-95">
+            <span id="taxFreeDot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+            <span id="taxFreeLabel">Incl. 10% Tax</span>
+          </button>
+        </div>
+
+        <form id="expenseForm" class="space-y-3" novalidate>
+          <input type="hidden" id="editingId" value="" />
+
+          <!-- Side-by-Side JPY Input + Live USD Equivalent Box -->
+          <div class="grid grid-cols-12 gap-2.5 items-stretch">
+            <!-- JPY Input (7 cols) -->
+            <div class="col-span-7 relative flex items-center">
+              <span class="absolute left-3.5 text-lg font-bold text-zinc-400 pointer-events-none">¥</span>
+              <input id="jpyInput" type="number" inputmode="decimal" step="any" min="0" placeholder="0"
+                class="w-full h-14 pl-8 pr-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 font-extrabold text-zinc-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500 transition" />
+            </div>
+
+            <!-- Live USD Equivalent Badge Right Next to It (5 cols) -->
+            <div class="col-span-5 rounded-2xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 px-3 py-1.5 flex flex-col justify-center">
+              <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 leading-tight">
+                USD Equiv.
+              </span>
+              <span id="liveUsdPreview" class="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300 truncate">
+                $0.00
+              </span>
+            </div>
+          </div>
+
+          <!-- Optional Tax-Free Savings Sub-Banner when toggled on -->
+          <div id="taxFreeBreakdown" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">
+            <span>Tax-Free (-10%) applied:</span>
+            <span id="taxFreeSavedText" class="font-bold tabular-nums">¥0 → $0.00</span>
+          </div>
+
+          <!-- Purchase Note Input -->
+          <div>
+            <input id="noteInput" type="text" autocomplete="off" placeholder="What was this for? (e.g., Ramen, Gacha, Uniqlo)"
+              class="w-full h-12 px-3.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-rose-500 transition" />
+          </div>
+
+          <!-- Category Quick-Select Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="categoryPills">
+            <button type="button" data-cat="Food" class="cat-pill active shrink-0 h-10 px-3 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-rose-500 text-white border-rose-500">
+              <span>🍜</span><span>Food</span>
+            </button>
+            <button type="button" data-cat="Shopping" class="cat-pill shrink-0 h-10 px-3 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
+              <span>🛍️</span><span>Shopping</span>
+            </button>
+            <button type="button" data-cat="Transit" class="cat-pill shrink-0 h-10 px-3 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
+              <span>🚄</span><span>Transit</span>
+            </button>
+            <button type="button" data-cat="Sightseeing" class="cat-pill shrink-0 h-10 px-3 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
+              <span>⛩️</span><span>Sights</span>
+            </button>
+            <button type="button" data-cat="Other" class="cat-pill shrink-0 h-10 px-3 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700">
+              <span>✨</span><span>Other</span>
+            </button>
+          </div>
+
+          <!-- Date Picker + Submit Row -->
+          <div class="flex items-center gap-2.5 pt-0.5">
+            <input id="dateInput" type="date"
+              class="h-12 px-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            
+            <button id="cancelEditBtn" type="button"
+              class="hidden h-12 px-3.5 rounded-2xl bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-bold text-sm active:scale-95 transition">
+              Cancel
+            </button>
+
+            <button id="submitExpenseBtn" type="submit"
+              class="flex-1 h-12 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-bold text-sm shadow-md shadow-rose-500/20 active:scale-[0.98] transition flex items-center justify-center gap-1.5">
+              <span id="submitBtnText">+ Add Expense</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Trip Spending Totals Banner -->
+      <section class="rounded-3xl bg-gradient-to-br from-zinc-900 to-zinc-800 dark:from-zinc-900 dark:to-zinc-900 border border-zinc-800 p-4 text-white shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400" id="summaryScopeLabel">Total Trip Spent</span>
+          <span id="expenseCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+            0 items
+          </span>
+        </div>
+        <div class="flex items-baseline justify-between gap-3">
+          <div>
+            <div id="totalJpyDisplay" class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight">¥0</div>
+            <div class="text-[11px] text-zinc-400">Japanese Yen</div>
+          </div>
+          <div class="text-right">
+            <div id="totalUsdDisplay" class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-emerald-400">$0.00</div>
+            <div class="text-[11px] text-zinc-400">USD Equivalent</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search & Filter Bar -->
+      <section class="flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input id="searchInput" type="search" placeholder="Search notes..."
+              class="w-full h-11 pl-9 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+          </div>
+
+          <select id="filterCategorySelect" aria-label="Filter by category"
+            class="h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <option value="ALL">All Types</option>
+            <option value="Food">🍜 Food</option>
+            <option value="Shopping">🛍️ Shopping</option>
+            <option value="Transit">🚄 Transit</option>
+            <option value="Sightseeing">⛩️ Sights</option>
+            <option value="Other">✨ Other</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Logged Expenses Feed -->
+      <section id="expenseListContainer" class="flex-1 space-y-2.5 pb-6">
+        <!-- Populated dynamically via JS -->
+      </section>
+
+    </main>
+
+    <!-- ==================== VIEW 2: QUICK CONVERTER & SHOPPING TABLE ==================== -->
+    <main id="convertView" class="hidden flex-1 flex flex-col gap-4 pb-8">
+
+      <!-- Two-Way Instant Shopping Calculator -->
+      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Two-Way Instant Converter</h2>
+          <button id="clearCalcBtn" type="button" class="text-xs font-semibold text-rose-500 px-2 py-1 rounded-lg active:bg-rose-500/10">
+            Clear
+          </button>
+        </div>
+
+        <!-- JPY Input Box -->
+        <div class="relative">
+          <label for="calcJpyInput" class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">Japanese Yen (JPY)</label>
+          <div class="relative flex items-center">
+            <span class="absolute left-3.5 text-lg font-bold text-zinc-400 pointer-events-none">¥</span>
+            <input id="calcJpyInput" type="number" inputmode="decimal" placeholder="Enter Yen (e.g. 5500)"
+              class="w-full h-13 py-3 pl-9 pr-4 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 font-extrabold text-zinc-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+        </div>
+
+        <!-- USD Input Box -->
+        <div class="relative">
+          <label for="calcUsdInput" class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">US Dollars (USD)</label>
+          <div class="relative flex items-center">
+            <span class="absolute left-3.5 text-lg font-bold text-emerald-500 pointer-events-none">$</span>
+            <input id="calcUsdInput" type="number" inputmode="decimal" placeholder="Enter USD (e.g. 50)"
+              class="w-full h-13 py-3 pl-9 pr-4 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Tax-Free Shopping Preview Strip -->
+        <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3 flex items-center justify-between text-xs">
+          <div>
+            <span class="font-semibold text-zinc-600 dark:text-zinc-400 block">If Tax-Free (-10%):</span>
+            <span class="text-[11px] text-zinc-400">Min. ¥5,500 tax-incl. spend</span>
+          </div>
+          <div class="text-right tabular-nums">
+            <div id="calcTaxFreeJpy" class="font-bold text-zinc-900 dark:text-zinc-100">¥0</div>
+            <div id="calcTaxFreeUsd" class="font-extrabold text-emerald-600 dark:text-emerald-400">$0.00 USD</div>
+          </div>
+        </div>
+
+        <!-- One-Tap "Log This Amount" Shortcut -->
+        <button id="sendCalcToLogBtn" type="button"
+          class="w-full h-11 rounded-2xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 text-white font-bold text-xs tracking-wide transition active:scale-[0.98]">
+          Use This Amount in Expense Log →
+        </button>
+      </section>
+
+      <!-- Conversion Reference Table Card -->
+      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-extrabold">Quick Reference Table</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">Tap any row to copy into Expense Log</p>
+          </div>
+
+          <!-- Table Direction Switcher -->
+          <div class="inline-flex p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+            <button id="tableDirJpyBtn" type="button"
+              class="h-9 px-3 rounded-lg text-xs font-bold bg-rose-500 text-white shadow-sm transition">
+              ¥ → $
+            </button>
+            <button id="tableDirUsdBtn" type="button"
+              class="h-9 px-3 rounded-lg text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition">
+              $ → ¥
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Column Headers -->
+        <div id="tableHeaderRow" class="grid grid-cols-3 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+          <span>JPY (¥)</span>
+          <span class="text-right">USD ($)</span>
+          <span class="text-right">Tax-Free ($)</span>
+        </div>
+
+        <!-- Dynamic Conversion Rows -->
+        <div id="conversionTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== FOOTER BACKUP / EXPORT CONTROLS ==================== -->
+    <footer class="mt-auto pt-3 pb-4 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+      <span>Saved locally on device</span>
+      <div class="flex items-center gap-2">
+        <button id="exportJsonBtn" type="button" class="h-9 px-3 rounded-xl bg-zinc-200/70 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 font-semibold text-zinc-700 dark:text-zinc-300 transition">
+          Export Backup
+        </button>
+        <label class="h-9 px-3 rounded-xl bg-zinc-200/70 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 font-semibold text-zinc-700 dark:text-zinc-300 transition flex items-center cursor-pointer">
+          <span>Import</span>
+          <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+        </label>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ==================== EXCHANGE RATE MODAL ==================== -->
+  <div id="rateModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Exchange Rate Settings</h3>
+        <button id="closeRateModalBtn" type="button" class="w-9 h-9 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 font-bold">
+          ✕
+        </button>
+      </div>
+
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+        Set your custom rate (for example, your credit card's exact conversion rate) or sync the latest live rate when online.
+      </p>
+
+      <div>
+        <label for="manualRateInput" class="block text-xs font-bold text-zinc-600 dark:text-zinc-300 mb-1.5">
+          1 USD equals how many JPY (¥)?
+        </label>
+        <input id="manualRateInput" type="number" inputmode="decimal" step="0.01" min="1"
+          class="w-full h-12 px-4 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 font-extrabold text-zinc-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="syncLiveRateBtn" type="button"
+          class="h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 font-bold text-xs text-zinc-800 dark:text-zinc-200 transition flex items-center justify-center gap-1.5">
+          <span>🔄</span>
+          <span>Sync Live Rate</span>
+        </button>
+        <button id="saveManualRateBtn" type="button"
+          class="h-12 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs transition">
+          Save Rate
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST / MESSAGE BOX (NO ALERT()) ==================== -->
+  <div id="toastBanner" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-3 transition-all duration-200">
+    <div id="toastMessage" class="px-4 py-2.5 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold shadow-xl border border-zinc-700 dark:border-zinc-200 whitespace-nowrap">
+      Saved!
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTS & STATE
+      // =========================================================================
+      const DEFAULT_RATE = 161.09; // Current Dec 2026 USD -> JPY benchmark
+      const STORAGE_KEYS = {
+        EXPENSES: 'japan_tracker_expenses_v1',
+        RATE: 'japan_tracker_rate_v1',
+        RATE_META: 'japan_tracker_rate_meta_v1',
+        THEME: 'japan_tracker_theme_v1'
+      };
+
+      const CATEGORY_ICONS = {
+        Food: '🍜',
+        Shopping: '🛍️',
+        Transit: '🚄',
+        Sightseeing: '⛩️',
+        Other: '✨'
+      };
+
+      // Quick reference shopping benchmarks
+      const JPY_BENCHMARKS = [
+        { jpy: 100, note: '100-Yen Shop / Gacha' },
+        { jpy: 300, note: 'Snack / Drink' },
+        { jpy: 500, note: 'Onigiri & Coffee / Gacha' },
+        { jpy: 1000, note: 'Ramen / Casual Lunch' },
+        { jpy: 1500, note: 'Teishoku Meal' },
+        { jpy: 2000, note: 'Café / Souvenir' },
+        { jpy: 3000, note: 'Dinner / Izakaya' },
+        { jpy: 5000, note: 'Tax-Free Base (Excl. Tax)' },
+        { jpy: 5500, note: 'Tax-Free Minimum (Incl. 10%)', highlight: true },
+        { jpy: 8000, note: 'Clothing / Figures' },
+        { jpy: 10000, note: '¥10,000 Note' },
+        { jpy: 15000, note: 'Major Shopping' },
+        { jpy: 20000, note: '2x ¥10,000 Notes' },
+        { jpy: 30000, note: 'Electronics / Collectibles' },
+        { jpy: 50000, note: 'Big Splurge' },
+        { jpy: 100000, note: 'Luxury / Heavy Haul' }
+      ];
+
+      const USD_BENCHMARKS = [
+        1, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500
+      ];
+
+      let state = {
+        rate: DEFAULT_RATE,
+        rateSource: 'default', // 'live' | 'manual' | 'cached' | 'default'
+        rateUpdatedAt: null,
+        expenses: [],
+        selectedCategory: 'Food',
+        taxFreeMode: false,
+        activeTab: 'expenses', // 'expenses' | 'convert'
+        tableDirection: 'JPY_TO_USD', // 'JPY_TO_USD' | 'USD_TO_JPY'
+        searchQuery: '',
+        filterCategory: 'ALL'
+      };
+
+      // =========================================================================
+      // DOM ELEMENT REFERENCES
+      // =========================================================================
+      const els = {
+        // Header & Theme
+        headerRateDisplay: document.getElementById('headerRateDisplay'),
+        rateStatusDot: document.getElementById('rateStatusDot'),
+        rateStatusText: document.getElementById('rateStatusText'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        themeIcon: document.getElementById('themeIcon'),
+
+        // Tabs
+        tabExpensesBtn: document.getElementById('tabExpensesBtn'),
+        tabConvertBtn: document.getElementById('tabConvertBtn'),
+        expensesView: document.getElementById('expensesView'),
+        convertView: document.getElementById('convertView'),
+
+        // Expense Form
+        expenseForm: document.getElementById('expenseForm'),
+        formHeading: document.getElementById('formHeading'),
+        editingId: document.getElementById('editingId'),
+        jpyInput: document.getElementById('jpyInput'),
+        liveUsdPreview: document.getElementById('liveUsdPreview'),
+        taxFreeToggleBtn: document.getElementById('taxFreeToggleBtn'),
+        taxFreeDot: document.getElementById('taxFreeDot'),
+        taxFreeLabel: document.getElementById('taxFreeLabel'),
+        taxFreeBreakdown: document.getElementById('taxFreeBreakdown'),
+        taxFreeSavedText: document.getElementById('taxFreeSavedText'),
+        noteInput: document.getElementById('noteInput'),
+        categoryPills: document.querySelectorAll('.cat-pill'),
+        dateInput: document.getElementById('dateInput'),
+        cancelEditBtn: document.getElementById('cancelEditBtn'),
+        submitBtnText: document.getElementById('submitBtnText'),
+
+        // Summary & List
+        summaryScopeLabel: document.getElementById('summaryScopeLabel'),
+        expenseCountBadge: document.getElementById('expenseCountBadge'),
+        totalJpyDisplay: document.getElementById('totalJpyDisplay'),
+        totalUsdDisplay: document.getElementById('totalUsdDisplay'),
+        searchInput: document.getElementById('searchInput'),
+        filterCategorySelect: document.getElementById('filterCategorySelect'),
+        expenseListContainer: document.getElementById('expenseListContainer'),
+
+        // Converter & Reference Table
+        calcJpyInput: document.getElementById('calcJpyInput'),
+        calcUsdInput: document.getElementById('calcUsdInput'),
+        calcTaxFreeJpy: document.getElementById('calcTaxFreeJpy'),
+        calcTaxFreeUsd: document.getElementById('calcTaxFreeUsd'),
+        clearCalcBtn: document.getElementById('clearCalcBtn'),
+        sendCalcToLogBtn: document.getElementById('sendCalcToLogBtn'),
+        tableDirJpyBtn: document.getElementById('tableDirJpyBtn'),
+        tableDirUsdBtn: document.getElementById('tableDirUsdBtn'),
+        tableHeaderRow: document.getElementById('tableHeaderRow'),
+        conversionTableBody: document.getElementById('conversionTableBody'),
+
+        // Rate Modal
+        openRateModalBtn: document.getElementById('openRateModalBtn'),
+        rateModal: document.getElementById('rateModal'),
+        closeRateModalBtn: document.getElementById('closeRateModalBtn'),
+        manualRateInput: document.getElementById('manualRateInput'),
+        syncLiveRateBtn: document.getElementById('syncLiveRateBtn'),
+        saveManualRateBtn: document.getElementById('saveManualRateBtn'),
+
+        // Backup & Toast
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        importJsonInput: document.getElementById('importJsonInput'),
+        toastBanner: document.getElementById('toastBanner'),
+        toastMessage: document.getElementById('toastMessage')
+      };
+
+      // =========================================================================
+      // FORMATTING & MATH UTILITIES
+      // =========================================================================
+      function formatJpy(amount) {
+        const rounded = Math.round(Number(amount) || 0);
+        return '¥' + rounded.toLocaleString('en-US');
+      }
+
+      function formatUsd(amount) {
+        const num = Number(amount) || 0;
+        return '$' + num.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function jpyToUsd(jpy) {
+        return (Number(jpy) || 0) / state.rate;
+      }
+
+      function usdToJpy(usd) {
+        return (Number(usd) || 0) * state.rate;
+      }
+
+      // Japan consumption tax is 10% (tax-included price = base * 1.10 -> tax-free = price / 1.10)
+      function getTaxFreeJpy(taxInclJpy) {
+        return Math.round((Number(taxInclJpy) || 0) / 1.1);
+      }
+
+      function getTodayLocalISO() {
+        const now = new Date();
+        const offset = now.getTimezoneOffset() * 60000;
+        return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+      }
+
+      function formatDisplayDate(isoDateStr) {
+        if (!isoDateStr) return '';
+        const [y, m, d] = isoDateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toastMessage.textContent = msg;
+        els.toastBanner.classList.remove('opacity-0', 'translate-y-3');
+        els.toastBanner.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toastBanner.classList.add('opacity-0', 'translate-y-3');
+          els.toastBanner.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+
+      // =========================================================================
+      // STORAGE & EXCHANGE RATE SYNC
+      // =========================================================================
+      function loadState() {
+        try {
+          const savedExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
+          if (savedExpenses) {
+            state.expenses = JSON.parse(savedExpenses);
+          }
+
+          const savedRate = parseFloat(localStorage.getItem(STORAGE_KEYS.RATE));
+          if (savedRate && savedRate > 0) {
+            state.rate = savedRate;
+          }
+
+          const savedMeta = localStorage.getItem(STORAGE_KEYS.RATE_META);
+          if (savedMeta) {
+            const meta = JSON.parse(savedMeta);
+            state.rateSource = meta.source || 'cached';
+            state.rateUpdatedAt = meta.updatedAt || null;
+          }
+        } catch (err) {
+          console.error('Error loading local storage:', err);
+        }
+      }
+
+      function saveExpenses() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(state.expenses));
+        } catch (err) {
+          showToast('Storage full—export a backup!');
+        }
+      }
+
+      function saveRate(newRate, source) {
+        state.rate = Number(newRate);
+        state.rateSource = source;
+        state.rateUpdatedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(STORAGE_KEYS.RATE, String(state.rate));
+          localStorage.setItem(STORAGE_KEYS.RATE_META, JSON.stringify({
+            source: state.rateSource,
+            updatedAt: state.rateUpdatedAt
+          }));
+        } catch (err) {
+          console.error(err);
+        }
+        updateRateUI();
+        updateLiveEntryPreview();
+        renderExpenses();
+        renderConversionTable();
+        recalcFromJpy();
+      }
+
+      function updateRateUI() {
+        els.headerRateDisplay.textContent = '¥' + state.rate.toFixed(2);
+        els.manualRateInput.value = state.rate.toFixed(2);
+
+        if (state.rateSource === 'live') {
+          els.rateStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+          els.rateStatusText.textContent = 'Live rate';
+        } else if (state.rateSource === 'manual') {
+          els.rateStatusDot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+          els.rateStatusText.textContent = 'Custom locked';
+        } else {
+          els.rateStatusDot.className = 'w-2 h-2 rounded-full bg-sky-500 inline-block';
+          els.rateStatusText.textContent = 'Offline ready';
+        }
+      }
+
+      async function fetchLiveExchangeRate(silent = true) {
+        // If user manually locked a custom rate, don't overwrite silently on boot
+        if (silent && state.rateSource === 'manual') return;
+
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 5000);
+          const response = await fetch('https://open.er-api.com/v6/latest/USD', {
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          if (!response.ok) throw new Error('Network error');
+          const data = await response.json();
+          if (data && data.rates && data.rates.JPY) {
+            saveRate(Number(data.rates.JPY), 'live');
+            if (!silent) showToast(`Synced live rate: $1 = ¥${Number(data.rates.JPY).toFixed(2)}`);
+          }
+        } catch (err) {
+          if (!silent) {
+            showToast('Offline—using saved rate ¥' + state.rate.toFixed(2));
+          }
+        }
+      }
+
+      // =========================================================================
+      // THEME HANDLING
+      // =========================================================================
+      function initTheme() {
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
+        applyTheme(savedTheme);
+      }
+
+      function applyTheme(theme) {
+        const html = document.documentElement;
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (theme === 'dark') {
+          html.classList.add('dark');
+          els.themeIcon.textContent = '☀️';
+          if (metaTheme) metaTheme.setAttribute('content', '#09090b');
+        } else {
+          html.classList.remove('dark');
+          els.themeIcon.textContent = '🌙';
+          if (metaTheme) metaTheme.setAttribute('content', '#fafafa');
+        }
+        localStorage.setItem(STORAGE_KEYS.THEME, theme);
+      }
+
+      // =========================================================================
+      // LIVE EXPENSE ENTRY PREVIEW & TAX-FREE TOGGLE
+      // =========================================================================
+      function updateLiveEntryPreview() {
+        const rawJpy = parseFloat(els.jpyInput.value) || 0;
+        const effectiveJpy = state.taxFreeMode ? getTaxFreeJpy(rawJpy) : rawJpy;
+        const usdVal = jpyToUsd(effectiveJpy);
+
+        els.liveUsdPreview.textContent = formatUsd(usdVal);
+
+        if (state.taxFreeMode) {
+          els.taxFreeBreakdown.classList.remove('hidden');
+          els.taxFreeSavedText.textContent = `${formatJpy(effectiveJpy)} → ${formatUsd(usdVal)}`;
+        } else {
+          els.taxFreeBreakdown.classList.add('hidden');
+        }
+      }
+
+      function setTaxFreeMode(enabled) {
+        state.taxFreeMode = enabled;
+        if (enabled) {
+          els.taxFreeToggleBtn.className = 'h-8 px-3 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300 active:scale-95';
+          els.taxFreeDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          els.taxFreeLabel.textContent = 'Tax-Free (-10%) ON';
+        } else {
+          els.taxFreeToggleBtn.className = 'h-8 px-3 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 active:scale-95';
+          els.taxFreeDot.className = 'w-2 h-2 rounded-full bg-zinc-400';
+          els.taxFreeLabel.textContent = 'Incl. 10% Tax';
+        }
+        updateLiveEntryPreview();
+      }
+
+      function selectCategoryPill(cat) {
+        state.selectedCategory = cat;
+        els.categoryPills.forEach((btn) => {
+          const isMatch = btn.dataset.cat === cat;
+          if (isMatch) {
+            btn.className = 'cat-pill active shrink-0 h-10 px-3 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-rose-500 text-white border-rose-500 shadow-xs';
+          } else {
+            btn.className = 'cat-pill shrink-0 h-10 px-3 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700';
+          }
+        });
+      }
+
+      // =========================================================================
+      // EXPENSE CRUD & RENDERING
+      // =========================================================================
+      function handleExpenseSubmit(e) {
+        e.preventDefault();
+        const rawJpy = parseFloat(els.jpyInput.value);
+        if (!rawJpy || rawJpy <= 0) {
+          showToast('Enter a Yen amount first');
+          els.jpyInput.focus();
+          return;
+        }
+
+        const finalJpy = state.taxFreeMode ? getTaxFreeJpy(rawJpy) : Math.round(rawJpy);
+        const note = els.noteInput.value.trim() || state.selectedCategory;
+        const date = els.dateInput.value || getTodayLocalISO();
+        const editingId = els.editingId.value;
+
+        if (editingId) {
+          const idx = state.expenses.findIndex((item) => item.id === editingId);
+          if (idx !== -1) {
+            state.expenses[idx] = {
+              ...state.expenses[idx],
+              jpy: finalJpy,
+              note,
+              category: state.selectedCategory,
+              date,
+              taxFree: state.taxFreeMode
+            };
+          }
+          showToast('Updated expense');
+        } else {
+          const newEntry = {
+            id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            jpy: finalJpy,
+            note,
+            category: state.selectedCategory,
+            date,
+            taxFree: state.taxFreeMode,
+            createdAt: Date.now()
+          };
+          state.expenses.unshift(newEntry);
+          showToast(`Added ${formatJpy(finalJpy)} (${formatUsd(jpyToUsd(finalJpy))})`);
+        }
+
+        saveExpenses();
+        resetForm();
+        renderExpenses();
+      }
+
+      function resetForm() {
+        els.editingId.value = '';
+        els.jpyInput.value = '';
+        els.noteInput.value = '';
+        els.dateInput.value = getTodayLocalISO();
+        els.formHeading.textContent = 'Log Purchase';
+        els.submitBtnText.textContent = '+ Add Expense';
+        els.cancelEditBtn.classList.add('hidden');
+        setTaxFreeMode(false);
+        updateLiveEntryPreview();
+      }
+
+      function startEditExpense(id) {
+        const item = state.expenses.find((exp) => exp.id === id);
+        if (!item) return;
+
+        els.editingId.value = item.id;
+        els.jpyInput.value = item.jpy;
+        els.noteInput.value = item.note;
+        els.dateInput.value = item.date;
+        selectCategoryPill(item.category || 'Other');
+        setTaxFreeMode(false); // Stored amount is already final JPY
+        updateLiveEntryPreview();
+
+        els.formHeading.textContent = 'Edit Purchase';
+        els.submitBtnText.textContent = 'Save Changes';
+        els.cancelEditBtn.classList.remove('hidden');
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        els.jpyInput.focus();
+      }
+
+      function deleteExpense(id) {
+        state.expenses = state.expenses.filter((item) => item.id !== id);
+        saveExpenses();
+        renderExpenses();
+        showToast('Deleted item');
+      }
+
+      function renderExpenses() {
+        const q = state.searchQuery.toLowerCase();
+        const catFilter = state.filterCategory;
+
+        const filtered = state.expenses.filter((item) => {
+          const matchesCat = catFilter === 'ALL' || item.category === catFilter;
+          const matchesQuery = !q ||
+            item.note.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q) ||
+            String(item.jpy).includes(q);
+          return matchesCat && matchesQuery;
+        });
+
+        // Sort newest date first, then newest createdAt
+        filtered.sort((a, b) => {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+
+        // Update summary totals
+        const totalJpy = filtered.reduce((sum, item) => sum + (Number(item.jpy) || 0), 0);
+        const totalUsd = jpyToUsd(totalJpy);
+
+        els.totalJpyDisplay.textContent = formatJpy(totalJpy);
+        els.totalUsdDisplay.textContent = formatUsd(totalUsd);
+        els.expenseCountBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
+        els.summaryScopeLabel.textContent = (catFilter !== 'ALL' || q) ? 'Filtered Total' : 'Total Trip Spent';
+
+        // Empty state
+        if (filtered.length === 0) {
+          els.expenseListContainer.innerHTML = `
+            <div class="rounded-3xl bg-white dark:bg-zinc-900/70 border border-dashed border-zinc-300 dark:border-zinc-800 p-8 text-center">
+              <div class="text-3xl mb-2">💴</div>
+              <p class="text-sm font-bold text-zinc-700 dark:text-zinc-300">No expenses logged yet</p>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                Enter a Yen amount above to see the instant USD value and save your purchase.
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        // Render expense cards
+        els.expenseListContainer.innerHTML = filtered.map((item) => {
+          const icon = CATEGORY_ICONS[item.category] || '✨';
+          const usdVal = jpyToUsd(item.jpy);
+          const taxBadge = item.taxFree
+            ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Tax-Free</span>`
+            : '';
+
+          return `
+            <article class="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 p-3.5 shadow-2xs flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-xl shrink-0">
+                  ${icon}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(item.note)}</h3>
+                    ${taxBadge}
+                  </div>
+                  <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    <span>${escapeHtml(item.category)}</span>
+                    <span>•</span>
+                    <span>${formatDisplayDate(item.date)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="text-right tabular-nums">
+                  <div class="text-sm font-extrabold text-zinc-900 dark:text-white">${formatJpy(item.jpy)}</div>
+                  <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatUsd(usdVal)}</div>
+                </div>
+
+                <!-- Edit & Delete Action Buttons -->
+                <div class="flex flex-col gap-1 ml-1">
+                  <button type="button" data-action="edit" data-id="${item.id}" aria-label="Edit expense"
+                    class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-zinc-500 dark:text-zinc-400 active:scale-90 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </button>
+                  <button type="button" data-action="delete" data-id="${item.id}" aria-label="Delete expense"
+                    class="w-8 h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 flex items-center justify-center text-rose-500 active:scale-90 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // TWO-WAY CONVERTER & QUICK REFERENCE TABLE
+      // =========================================================================
+      function recalcFromJpy() {
+        const jpyVal = parseFloat(els.calcJpyInput.value);
+        if (!jpyVal && jpyVal !== 0) {
+          els.calcUsdInput.value = '';
+          els.calcTaxFreeJpy.textContent = '¥0';
+          els.calcTaxFreeUsd.textContent = '$0.00 USD';
+          return;
+        }
+        const usd = jpyToUsd(jpyVal);
+        els.calcUsdInput.value = usd > 0 ? usd.toFixed(2) : '';
+
+        const tfJpy = getTaxFreeJpy(jpyVal);
+        const tfUsd = jpyToUsd(tfJpy);
+        els.calcTaxFreeJpy.textContent = formatJpy(tfJpy);
+        els.calcTaxFreeUsd.textContent = `${formatUsd(tfUsd)} USD`;
+      }
+
+      function recalcFromUsd() {
+        const usdVal = parseFloat(els.calcUsdInput.value);
+        if (!usdVal && usdVal !== 0) {
+          els.calcJpyInput.value = '';
+          els.calcTaxFreeJpy.textContent = '¥0';
+          els.calcTaxFreeUsd.textContent = '$0.00 USD';
+          return;
+        }
+        const jpy = Math.round(usdToJpy(usdVal));
+        els.calcJpyInput.value = jpy > 0 ? jpy : '';
+
+        const tfJpy = getTaxFreeJpy(jpy);
+        const tfUsd = jpyToUsd(tfJpy);
+        els.calcTaxFreeJpy.textContent = formatJpy(tfJpy);
+        els.calcTaxFreeUsd.textContent = `${formatUsd(tfUsd)} USD`;
+      }
+
+      function renderConversionTable() {
+        if (state.tableDirection === 'JPY_TO_USD') {
+          els.tableHeaderRow.innerHTML = `
+            <span>JPY (¥)</span>
+            <span class="text-right">USD ($)</span>
+            <span class="text-right">Tax-Free ($)</span>
+          `;
+
+          els.conversionTableBody.innerHTML = JPY_BENCHMARKS.map((row) => {
+            const usd = jpyToUsd(row.jpy);
+            const tfUsd = jpyToUsd(getTaxFreeJpy(row.jpy));
+            const highlightClass = row.highlight
+              ? 'bg-amber-500/10 dark:bg-amber-500/15 -mx-2 px-2 rounded-xl'
+              : '';
+            const badge = row.highlight
+              ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">TAX-FREE MIN</span>`
+              : '';
+
+            return `
+              <button type="button" data-pick-jpy="${row.jpy}"
+                class="w-full text-left py-3 px-2 grid grid-cols-3 items-center hover:bg-zinc-50 dark:hover:bg-zinc-800/50 active:bg-zinc-100 dark:active:bg-zinc-800 transition ${highlightClass}">
+                <div>
+                  <div class="text-sm font-extrabold tabular-nums text-zinc-900 dark:text-white">${formatJpy(row.jpy)}</div>
+                  <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">${row.note}${badge}</div>
+                </div>
+                <div class="text-right text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  ${formatUsd(usd)}
+                </div>
+                <div class="text-right text-xs font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">
+                  ${formatUsd(tfUsd)}
+                </div>
+              </button>
+            `;
+          }).join('');
+        } else {
+          els.tableHeaderRow.innerHTML = `
+            <span>USD ($)</span>
+            <span class="text-right">Exact JPY (¥)</span>
+            <span class="text-right">+10% Tax (¥)</span>
+          `;
+
+          els.conversionTableBody.innerHTML = USD_BENCHMARKS.map((usd) => {
+            const jpy = Math.round(usdToJpy(usd));
+            const withTaxJpy = Math.round(jpy * 1.1);
+
+            return `
+              <button type="button" data-pick-jpy="${jpy}"
+                class="w-full text-left py-3 px-2 grid grid-cols-3 items-center hover:bg-zinc-50 dark:hover:bg-zinc-800/50 active:bg-zinc-100 dark:active:bg-zinc-800 transition">
+                <div class="text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  $${usd}
+                </div>
+                <div class="text-right text-sm font-extrabold tabular-nums text-zinc-900 dark:text-white">
+                  ${formatJpy(jpy)}
+                </div>
+                <div class="text-right text-xs font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">
+                  ${formatJpy(withTaxJpy)}
+                </div>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      // =========================================================================
+      // NAVIGATION & EVENT WIRING
+      // =========================================================================
+      function switchTab(tab) {
+        state.activeTab = tab;
+        if (tab === 'expenses') {
+          els.expensesView.classList.remove('hidden');
+          els.convertView.classList.add('hidden');
+          els.tabExpensesBtn.className = 'h-11 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm';
+          els.tabConvertBtn.className = 'h-11 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-zinc-600 dark:text-zinc-400';
+        } else {
+          els.expensesView.classList.add('hidden');
+          els.convertView.classList.remove('hidden');
+          els.tabConvertBtn.className = 'h-11 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm';
+          els.tabExpensesBtn.className = 'h-11 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-zinc-600 dark:text-zinc-400';
+        }
+      }
+
+      function bindEvents() {
+        // Tabs
+        els.tabExpensesBtn.addEventListener('click', () => switchTab('expenses'));
+        els.tabConvertBtn.addEventListener('click', () => switchTab('convert'));
+
+        // Theme Toggle
+        els.themeToggleBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          applyTheme(isDark ? 'light' : 'dark');
+        });
+
+        // Live Expense Entry
+        els.jpyInput.addEventListener('input', updateLiveEntryPreview);
+        els.taxFreeToggleBtn.addEventListener('click', () => setTaxFreeMode(!state.taxFreeMode));
+
+        els.categoryPills.forEach((btn) => {
+          btn.addEventListener('click', () => selectCategoryPill(btn.dataset.cat));
+        });
+
+        els.expenseForm.addEventListener('submit', handleExpenseSubmit);
+        els.cancelEditBtn.addEventListener('click', resetForm);
+
+        // Expense List Edit/Delete Delegation
+        els.expenseListContainer.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('button[data-action]');
+          if (!actionBtn) return;
+          const { action, id } = actionBtn.dataset;
+          if (action === 'edit') startEditExpense(id);
+          if (action === 'delete') deleteExpense(id);
+        });
+
+        // Search & Filter
+        els.searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderExpenses();
+        });
+        els.filterCategorySelect.addEventListener('change', (e) => {
+          state.filterCategory = e.target.value;
+          renderExpenses();
+        });
+
+        // Two-Way Converter
+        els.calcJpyInput.addEventListener('input', recalcFromJpy);
+        els.calcUsdInput.addEventListener('input', recalcFromUsd);
+        els.clearCalcBtn.addEventListener('click', () => {
+          els.calcJpyInput.value = '';
+          els.calcUsdInput.value = '';
+          recalcFromJpy();
+        });
+
+        els.sendCalcToLogBtn.addEventListener('click', () => {
+          const jpyVal = parseFloat(els.calcJpyInput.value);
+          if (!jpyVal || jpyVal <= 0) {
+            showToast('Enter an amount first');
+            return;
+          }
+          els.jpyInput.value = Math.round(jpyVal);
+          updateLiveEntryPreview();
+          switchTab('expenses');
+          els.noteInput.focus();
+        });
+
+        // Conversion Table Switcher & Row Tap
+        els.tableDirJpyBtn.addEventListener('click', () => {
+          state.tableDirection = 'JPY_TO_USD';
+          els.tableDirJpyBtn.className = 'h-9 px-3 rounded-lg text-xs font-bold bg-rose-500 text-white shadow-sm transition';
+          els.tableDirUsdBtn.className = 'h-9 px-3 rounded-lg text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition';
+          renderConversionTable();
+        });
+
+        els.tableDirUsdBtn.addEventListener('click', () => {
+          state.tableDirection = 'USD_TO_JPY';
+          els.tableDirUsdBtn.className = 'h-9 px-3 rounded-lg text-xs font-bold bg-rose-500 text-white shadow-sm transition';
+          els.tableDirJpyBtn.className = 'h-9 px-3 rounded-lg text-xs font-semibold text-zinc-600 dark:text-zinc-400 transition';
+          renderConversionTable();
+        });
+
+        els.conversionTableBody.addEventListener('click', (e) => {
+          const rowBtn = e.target.closest('button[data-pick-jpy]');
+          if (!rowBtn) return;
+          const jpyVal = Number(rowBtn.dataset.pickJpy);
+          els.jpyInput.value = jpyVal;
+          updateLiveEntryPreview();
+          switchTab('expenses');
+          showToast(`Copied ${formatJpy(jpyVal)} to Expense Log`);
+        });
+
+        // Exchange Rate Modal
+        els.openRateModalBtn.addEventListener('click', () => {
+          els.manualRateInput.value = state.rate.toFixed(2);
+          els.rateModal.classList.remove('hidden');
+        });
+        els.closeRateModalBtn.addEventListener('click', () => {
+          els.rateModal.classList.add('hidden');
+        });
+        els.rateModal.addEventListener('click', (e) => {
+          if (e.target === els.rateModal) els.rateModal.classList.add('hidden');
+        });
+
+        els.saveManualRateBtn.addEventListener('click', () => {
+          const val = parseFloat(els.manualRateInput.value);
+          if (!val || val <= 0) {
+            showToast('Enter a valid rate');
+            return;
+          }
+          saveRate(val, 'manual');
+          els.rateModal.classList.add('hidden');
+          showToast(`Rate locked at $1 = ¥${val.toFixed(2)}`);
+        });
+
+        els.syncLiveRateBtn.addEventListener('click', async () => {
+          await fetchLiveExchangeRate(false);
+          els.rateModal.classList.add('hidden');
+        });
+
+        // JSON Backup Export & Import
+        els.exportJsonBtn.addEventListener('click', () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            rate: state.rate,
+            expenses: state.expenses
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `japan-expenses-${getTodayLocalISO()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON downloaded');
+        });
+
+        els.importJsonInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              const parsed = JSON.parse(evt.target.result);
+              if (Array.isArray(parsed.expenses)) {
+                state.expenses = parsed.expenses;
+                saveExpenses();
+                renderExpenses();
+                showToast(`Imported ${parsed.expenses.length} expenses`);
+              } else {
+                showToast('Invalid backup file');
+              }
+            } catch (err) {
+              showToast('Could not read JSON file');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+      }
+
+      // =========================================================================
+      // BOOTSTRAP APP
+      // =========================================================================
+      function init() {
+        initTheme();
+        loadState();
+        els.dateInput.value = getTodayLocalISO();
+        updateRateUI();
+        updateLiveEntryPreview();
+        renderExpenses();
+        renderConversionTable();
+        bindEvents();
+
+        // Attempt background live exchange rate sync (falls back cleanly offline)
+        fetchLiveExchangeRate(true);
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
